@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Alert,
   Badge,
   Box,
   CircularProgress,
   Divider,
-  Pagination,
   Stack,
   Typography,
 } from "@mui/material";
@@ -14,21 +13,47 @@ import NotificationsIcon from "@mui/icons-material/Notifications";
 import { NotificationCard } from "../components/NotificationCard";
 import { NotificationFilter } from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
+import { logEvent } from "../utils/logger";
 
 export function NotificationsPage() {
-  const [filter, setFilter] = useState();
-  const [page, setPage] = useState("1");
+  const [filter, setFilter] = useState("All");
+  const [page, setPage] = useState(1);
 
-  const { notifications, totalPages, loading, error } = useNotifications();
+  const {
+    notifications,
+    priorityNotifications,
+    loading,
+    error,
+    readIds,
+    unreadCount,
+    markAsRead
+  } = useNotifications(page, filter);
 
-  const unreadCount = 2;
+  // Log page mount events
+  useEffect(() => {
+    logEvent({
+      stack: "frontend",
+      level: "info",
+      packageName: "page",
+      message: "Application mounted"
+    });
+    logEvent({
+      stack: "frontend",
+      level: "info",
+      packageName: "page",
+      message: "Notification page mounted"
+    });
+  }, []);
 
   const handleFilterChange = (newFilter) => {
-
-  };
-
-  const handlePageChange = (_, newPage) => {
-
+    setFilter(newFilter);
+    setPage(1);
+    logEvent({
+      stack: "frontend",
+      level: "info",
+      packageName: "state",
+      message: `Filter changed to: ${newFilter}`
+    });
   };
 
   return (
@@ -48,39 +73,64 @@ export function NotificationsPage() {
         <NotificationFilter value={filter} onChange={handleFilterChange} />
       </Box>
 
-      {true && (
+      {loading && (
         <Box display="flex" justifyContent="center" py={6}>
           <CircularProgress />
         </Box>
       )}
 
       {!loading && error && (
-        <Alert severity="error">Failed to load notifications: {error}</Alert>
+        <Alert severity="error">{error}</Alert>
       )}
 
-      {loading && !error && notifications.length == "0" && (
-        <Alert severity="info">Something message</Alert>
+      {!loading && !error && notifications.length === 0 && (
+        <Alert severity="info">No notifications found.</Alert>
       )}
 
-      {loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
-          {notifications.map((n) => (
-            <></>
-          ))}
+      {!loading && !error && notifications.length > 0 && (
+        <Stack spacing={4}>
+          {/* Priority Notifications Section */}
+          <Box>
+            <Typography variant="subtitle1" fontWeight={600} gutterBottom color="primary">
+              Priority Notifications
+            </Typography>
+            <Stack spacing={1.5}>
+              {priorityNotifications.map((n) => (
+                <NotificationCard 
+                  key={`priority-${n.id}`} 
+                  notification={n} 
+                  isRead={readIds.includes(n.id)}
+                  onRead={markAsRead}
+                />
+              ))}
+            </Stack>
+          </Box>
+
+          <Divider />
+
+          {/* All Notifications Section */}
+          <Box>
+            <Typography variant="subtitle1" fontWeight={600} gutterBottom color="text.secondary">
+              All Notifications
+            </Typography>
+            <Stack spacing={1.5}>
+              {notifications.map((n) => (
+                <NotificationCard 
+                  key={`all-${n.id}`} 
+                  notification={n} 
+                  isRead={readIds.includes(n.id)}
+                  onRead={markAsRead}
+                />
+              ))}
+            </Stack>
+          </Box>
         </Stack>
       )}
 
-      {!loading && (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={handlePageChange}
-            color="primary"
-            shape="rounded"
-          />
-        </Box>
-      )}
+      {/* Pagination is hidden because the API does not provide pagination metadata */}
     </Box>
   );
 }
+
+
+
